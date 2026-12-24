@@ -9,3 +9,6 @@ export function validate(schema, value) {
 
 export const sequence = z.string().regex(/^\d+$/, 'since must be a non-negative integer')
   .transform(Number).pipe(z.int().nonnegative());
+
+export const matchId = z.string().regex(/^[a-z0-9_-]{1,64}$/i, 'Invalid match ID');
+export const storedText = z.string().regex(/^[^\u0000]*$/, 'Text contains an invalid character');

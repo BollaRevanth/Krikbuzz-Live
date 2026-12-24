@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { validate } from '../middleware/validate.js';
+import { storedText, validate } from '../middleware/validate.js';
 
 const credentials = z.object({ email: z.string().trim().max(254).pipe(z.email()), password: z.string().min(1).max(72) });
-const registration = credentials.extend({ password: z.string().min(6).max(72), name: z.string().trim().min(1).max(80) });
+const registration = credentials.extend({ password: z.string().min(6).max(72), name: storedText.trim().min(1).max(80) });
 
 export function authRoutes(app, auth, limit) {
   const throttle = limit('auth', 30, 60000, req => req.ip);

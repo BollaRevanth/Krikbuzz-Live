@@ -3,7 +3,8 @@ import pg from 'pg';
 export function createPool(config, logger) {
   const url = new URL(config.DATABASE_URL);
   const local = ['localhost', '127.0.0.1', 'postgres'].includes(url.hostname.toLowerCase());
-  const useTls = !local || url.searchParams.has('sslmode', 'require');
+  const verifyTls = ['verify-ca', 'verify-full'].includes(url.searchParams.get('sslmode'));
+  const useTls = !verifyTls && (!local || url.searchParams.has('sslmode', 'require'));
   if (useTls) {
     // pg lets TLS parameters in the URL override the Pool's ssl options.
     url.searchParams.set('sslmode', 'no-verify');

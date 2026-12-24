@@ -50,7 +50,7 @@ describe('predictions', () => {
 });
 
 describe('moderation', () => {
-  it.each(['b1tch', 'f.u.c.k', 'fuck!', 'n1gg3r', 'f u c k', 'you f*cking cheat'])('blocks %s', value => {
+  it.each(['b1tch', 'f.u.c.k', 'fuck!', 'n1gg3r', 'f u c k', 'you f*cking cheat', 'b1tch!', 'b!tch'])('blocks %s', value => {
     expect(isAbusive(value)).toBe(true);
   });
 
@@ -127,5 +127,23 @@ describe('grounding', () => {
     const reply = groundedReply('Show the ' + kind + ' card', matchFacts());
     expect(reply.answer).toContain(kind + ' card — ');
     expect(reply.answer).not.toMatch(/[ÂÃ�]/);
+  });
+
+  it('grounds player rates and skips the division when no legal delivery exists', () => {
+    const facts = matchFacts();
+    expect(groundedReply('What is Rohan Shah’s strike rate?', facts).answer).toContain('180.00');
+    expect(groundedReply('Manav Jain economy?', facts).answer).toContain('6.00');
+    facts.bowling[0].balls = 0;
+    expect(groundedReply('Manav Jain economy?', facts).answer).toContain('no economy rate yet');
+  });
+
+  it('calculates RRR at the innings break and reports zero remaining balls after an early chase', () => {
+    const facts = matchFacts();
+    expect(groundedReply('What is the RRR?', facts).answer).toContain('when the first innings ends');
+    facts.scorecard = bowl(bowl(createScorecard(7, 1), { runs: 0 }).scorecard, { runs: 0 }).scorecard;
+    for (let i = 0; i < 4; i++) facts.scorecard = bowl(facts.scorecard, { runs: 0 }).scorecard;
+    expect(groundedReply('What is the RRR?', facts).sources[0].data).toMatchObject({ ballsRemaining: 6, requiredRunRate: '1.00' });
+    facts.scorecard = bowl(facts.scorecard, { runs: 1 }).scorecard;
+    expect(groundedReply('What was the target?', facts).sources[0].data).toMatchObject({ ballsRemaining: 0, runsNeeded: 0, completed: true });
   });
 });

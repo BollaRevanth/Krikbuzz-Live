@@ -22,21 +22,25 @@ export function createLimiter(redis) {
   let redisRetryAt = 0;
 
   return (scope, limit, window, identifier) => async (req, res, next) => {
-    const now = Date.now();
+    let now = Date.now();
     if (now >= nextSweep) {
       for (const [key, value] of entries) if (value.expires <= now) entries.delete(key);
       nextSweep = now + 10000;
     }
     const key = `krikbuzz:rate:${scope}:${identifier(req)}`;
-    const local = entries.get(key)?.times.filter(time => time > now - window) ?? [];
-    let retry = local.length >= limit ? Math.ceil((local[0] + window - now) / 1000) : 0;
-    if (!retry && redis?.status === 'ready' && now >= redisRetryAt) {
+    const recent = () => entries.get(key)?.times.filter(time => time > now - window) ?? [];
+    let local = recent();
+    let retry = 0;
+    if (local.length < limit && redis?.status === 'ready' && now >= redisRetryAt) {
       try {
         retry = await redis.eval(slidingWindow, 1, key, limit, window, randomUUID());
       } catch {
-        redisRetryAt = now + 5000;
+        redisRetryAt = Date.now() + 5000;
       }
+      now = Date.now();
+      local = recent();
     }
+    if (!retry && local.length >= limit) retry = Math.ceil((local[0] + window - now) / 1000);
     if (retry) {
       res.set('Retry-After', String(retry));
       throw new HttpError(429, 'Too many requests. Try again shortly.');
