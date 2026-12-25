@@ -2,6 +2,7 @@ import { transaction } from '../config/db.js';
 import { release, renew } from '../config/redis.js';
 import { applyDelivery, createScorecard, describeBall, isHighImpactDelivery, randomDelivery } from '../domain/cricketEngine.js';
 import { getMatch, leaderboard, snapshot } from './matchService.js';
+import { rollMatchHistory } from './matchHistoryService.js';
 import { scoreOver } from './predictionService.js';
 
 const lock = 'krikbuzz:sim:leader:demo';
@@ -25,17 +26,13 @@ export function createSimulator({ pool, redis, events, queue, instanceId, logger
   let lastLeaseAttempt = 0;
 
   async function cycle(db, match) {
+    await rollMatchHistory(db, match);
     match.current_cycle++;
     match.scorecard = createScorecard(match.current_cycle, match.total_overs, match.teams);
     await db.query(
       "UPDATE matches SET current_cycle = $2, scorecard = $3, next_delivery_at = clock_timestamp() + $4::int * interval '1 millisecond' WHERE id = $1",
       [match.id, match.current_cycle, match.scorecard, deliveryIntervalMs],
     );
-    const ids = [match.id, match.current_cycle - 2];
-    await db.query('DELETE FROM balls WHERE match_id = $1 AND cycle_id < $2', ids);
-    await db.query('DELETE FROM predictions WHERE match_id = $1 AND cycle_id < $2', ids);
-    await db.query('DELETE FROM chat WHERE match_id = $1 AND cycle_id < $2', ids);
-    await db.query('DELETE FROM innings_summaries WHERE match_id = $1 AND cycle_id < $2', ids);
     await db.query("DELETE FROM match_events WHERE match_id = $1 AND created_at < now() - interval '5 minutes'", [match.id]);
     return snapshot(db, match);
   }
@@ -81,8 +78,8 @@ export function createSimulator({ pool, redis, events, queue, instanceId, logger
       ball.seq = Number(row.seq);
       ball.createdAt = row.created_at;
       await db.query(
-        'UPDATE matches SET scorecard = $2, next_delivery_at = clock_timestamp() + $3::int * interval \'1 millisecond\' WHERE id = $1',
-        [matchId, scorecard, scorecard.status === 'complete' ? 9000 : deliveryIntervalMs],
+        'UPDATE matches SET scorecard = $2, next_delivery_at = clock_timestamp() + $3::int * interval \'1 millisecond\', latest_ball_seq = $4 WHERE id = $1',
+        [matchId, scorecard, scorecard.status === 'complete' ? 9000 : deliveryIntervalMs, row.seq],
       );
       outgoing.push({ type: 'ball', ...ball });
       const jobs = [];

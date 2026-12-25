@@ -1,10 +1,6 @@
 import { ArrowUpRight, Radio } from 'lucide-react';
 import { useMatch } from '../context/MatchStreamContext.jsx';
-
-export function BallChip({ ball }) {
-  const status = ball.isWicket ? 'wicket' : ball.extraType ? 'extra' : ball.runs === 4 || ball.runs === 6 ? 'boundary' : ball.runs === 0 ? 'dot-ball' : '';
-  return <span className={`ball-chip ${status}`} title={ball.commentary}>{ball.isWicket ? 'W' : ball.extraType || (ball.runs === 0 ? '•' : ball.runs)}</span>;
-}
+import { CreasePanel } from './CreasePanel.jsx';
 
 function TeamMark({ team }) {
   return <span className={`team-mark team-${team.id}`} aria-hidden="true">
@@ -14,12 +10,9 @@ function TeamMark({ team }) {
 }
 
 export function Scoreboard() {
-  const { match, scorecard, balls, connection, simulatorRunning } = useMatch();
+  const { match, scorecard, balls, connection, simulatorRunning, impact, historyReady } = useMatch();
   const live = connection === 'live' && scorecard?.status === 'live' && simulatorRunning !== false;
   const state = scorecard?.innings[scorecard.currentInnings - 1];
-  const latest = balls.at(-1);
-  const overBalls = latest?.innings === state?.innings
-    ? balls.filter(ball => ball.innings === latest.innings && ball.over === latest.over).slice(-9) : [];
   const winner = match?.teams.find(team => team.id === scorecard?.result?.winnerId);
   const battingTeam = match?.teams.find(team => team.id === state?.teamId);
   const ballsLeft = state ? Math.max(0, scorecard.totalOvers * 6 - state.legalBalls) : 0;
@@ -30,6 +23,8 @@ export function Scoreboard() {
 
   return <section className="score-hero" aria-label="Live scoreboard">
     <div className="hero-image" />
+    {impact && <div key={impact.seq} className={`hero-impact ${impact.kind}`} aria-hidden="true" />}
+    <div className="hero-layout">
     <div className="hero-content">
       <div className="hero-top">
         <span className={`live-badge ${live ? '' : 'quiet'}`}><span />{live ? 'LIVE' : scorecard?.status === 'complete' ? 'FINAL' : connection === 'offline' ? 'OFFLINE' : connection !== 'live' ? 'CONNECTING' : 'PAUSED'}</span>
@@ -54,9 +49,10 @@ export function Scoreboard() {
         <div className="hero-description"><ArrowUpRight size={17} /><span>{message}</span></div>
         <div className="hero-stats">
           <span><b>CRR</b> {state?.runRate.toFixed(2) ?? '0.00'}</span>
-          {overBalls.length > 0 && <div className="over-chips"><b>{latest.over} OV</b>{overBalls.map(ball => <BallChip key={ball.seq} ball={ball} />)}</div>}
         </div>
       </div>
+    </div>
+    <CreasePanel battingTeam={battingTeam} innings={state} balls={balls} impact={impact} historyReady={historyReady} />
     </div>
   </section>;
 }

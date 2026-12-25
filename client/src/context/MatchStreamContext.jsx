@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api, readStorage, writeStorage } from '../services/api.js';
 import { notifyWicket } from '../services/notifications.js';
+import { impactKind } from '../services/deliveries.js';
 
 const Stream = createContext(null);
 const matchId = 'demo';
@@ -8,15 +9,19 @@ const cacheKey = 'krikbuzz:match';
 const empty = { match: null, cycleId: 0, scorecard: null, balls: [], chat: [], leaderboard: [], summaries: [], latestSeq: 0, eventWatermark: 0 };
 const freshCycle = (state, cycleId) => ({ ...state, cycleId, balls: [], chat: [], leaderboard: [], summaries: [] });
 
+function mergeBalls(cached, current) {
+  const balls = new Map(cached.map(ball => [ball.seq, ball]));
+  for (const ball of current) balls.set(ball.seq, ball);
+  return [...balls.values()].sort((a, b) => a.seq - b.seq);
+}
+
 function apply(state, event) {
   if (event.type === 'snapshot') {
     const watermark = event.eventId ?? event.eventWatermark;
     if (event.cycleId < state.cycleId || event.latestSeq < state.latestSeq || watermark < state.eventWatermark) return state;
-    const balls = new Map((event.cycleId === state.cycleId ? state.balls : []).map(ball => [ball.seq, ball]));
-    for (const ball of event.recentBalls) balls.set(ball.seq, ball);
     return {
       ...state, cycleId: event.cycleId, scorecard: event.scorecard,
-      balls: [...balls.values()].sort((a, b) => a.seq - b.seq).slice(-100),
+      balls: mergeBalls(event.cycleId === state.cycleId ? state.balls : [], event.recentBalls),
       chat: event.recentChat, leaderboard: event.leaderboard, summaries: event.inningsSummaries,
       latestSeq: event.latestSeq, eventWatermark: watermark, simulatorRunning: event.simulatorRunning,
     };
@@ -24,7 +29,7 @@ function apply(state, event) {
   if (event.cycleId && event.cycleId < state.cycleId) return state;
   if (event.type === 'ball' && event.cycleId === state.cycleId && event.seq <= state.latestSeq) {
     if (state.balls.some(ball => ball.seq === event.seq)) return state;
-    return { ...state, balls: [...state.balls, event].sort((a, b) => a.seq - b.seq).slice(-100) };
+    return { ...state, balls: mergeBalls(state.balls, [event]) };
   }
   if (event.eventId && event.eventId < state.eventWatermark) return state;
   const cycle = event.cycleId > state.cycleId ? freshCycle(state, event.cycleId) : state;
@@ -32,7 +37,7 @@ function apply(state, event) {
   switch (event.type) {
     case 'ball':
       if (event.seq <= current.latestSeq) return current;
-      return { ...current, latestSeq: event.seq, scorecard: event.scorecard, balls: [...current.balls, event].slice(-100) };
+      return { ...current, latestSeq: event.seq, scorecard: event.scorecard, balls: [...current.balls, event] };
     case 'commentary':
       return { ...current, balls: current.balls.map(ball => ball.seq === event.seq ? { ...ball, commentary: event.commentary } : ball) };
     case 'chat':
@@ -55,14 +60,32 @@ export function MatchStreamProvider({ children }) {
   const alertsRef = useRef(alerts);
   alertsRef.current = alerts;
   const [loadError, setLoadError] = useState('');
+  const [impact, setImpact] = useState(null);
+  const [historyCycle, setHistoryCycle] = useState(null);
 
   function update(reducer) {
     const next = reducer(current.current);
     if (next === current.current) return;
     current.current = next;
     setState(next);
-    writeStorage(cacheKey, next);
+    writeStorage(cacheKey, { ...next, balls: next.balls.slice(-100) });
   }
+
+  useEffect(() => {
+    if (connection !== 'live' || !state.cycleId) return;
+    const cycleId = state.cycleId;
+    const controller = new AbortController();
+    api(`/matches/${matchId}/balls?cycleId=${cycleId}`, { signal: controller.signal }).then(({ balls }) => {
+      if (controller.signal.aborted) return;
+      update(current => {
+        if (current.cycleId !== cycleId) return current;
+        const history = balls.filter(ball => ball.seq <= current.latestSeq);
+        return { ...current, balls: mergeBalls(history, current.balls) };
+      });
+      setHistoryCycle(cycleId);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [connection, state.cycleId]);
 
   useEffect(() => {
     let disposed = false;
@@ -71,6 +94,7 @@ export function MatchStreamProvider({ children }) {
     let retries = 0;
     let opened = false;
     let controller;
+    let impactTimer;
 
     async function metadata(signal) {
       const { matches } = await api('/matches', { signal });
@@ -114,8 +138,16 @@ export function MatchStreamProvider({ children }) {
         setLoadError('');
       }
       function receive(event) {
-        if (event.type === 'ball' && event.seq > current.current.latestSeq && event.isWicket && alertsRef.current
-            && Date.parse(event.createdAt) >= started - 1000) void notifyWicket(event).catch(() => {});
+        if (event.type === 'ball' && event.seq > current.current.latestSeq && event.cycleId >= current.current.cycleId
+            && Date.parse(event.createdAt) >= started - 1000) {
+          if (event.isWicket && alertsRef.current) void notifyWicket(event).catch(() => {});
+          const kind = initialized && event.eventId && impactKind(event);
+          if (kind) {
+            clearTimeout(impactTimer);
+            setImpact({ seq: event.seq, kind });
+            impactTimer = setTimeout(() => setImpact(null), 950);
+          }
+        }
         update(state => apply(state, event));
       }
 
@@ -182,6 +214,7 @@ export function MatchStreamProvider({ children }) {
       disposed = true;
       controller?.abort();
       clearTimeout(timer);
+      clearTimeout(impactTimer);
       socket?.close();
       removeEventListener('online', online);
       removeEventListener('offline', offline);
@@ -193,7 +226,7 @@ export function MatchStreamProvider({ children }) {
     setAlerts(enabled);
   }
 
-  return <Stream.Provider value={{ ...state, connection, alerts, changeAlerts, loadError }}>{children}</Stream.Provider>;
+  return <Stream.Provider value={{ ...state, connection, alerts, changeAlerts, loadError, impact, historyReady: historyCycle === state.cycleId }}>{children}</Stream.Provider>;
 }
 
 export const useMatch = () => useContext(Stream);

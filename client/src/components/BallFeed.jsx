@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, CircleDot, Filter, Radio } from 'lucide-react';
 import { useMatch } from '../context/MatchStreamContext.jsx';
-import { BallChip } from './Scoreboard.jsx';
+import { BallChip } from './BallChip.jsx';
 
 function heading(ball) {
   if (ball.isWicket) return 'Wicket';
@@ -12,8 +12,8 @@ function heading(ball) {
 export function BallFeed() {
   const [filter, setFilter] = useState('all');
   const [limit, setLimit] = useState(6);
-  const { balls, match, connection } = useMatch();
-  const filtered = balls.filter(ball => filter === 'all' || ball.isWicket || (!ball.extraType && ball.runs >= 4));
+  const { balls, match, connection, impact } = useMatch();
+  const filtered = balls.slice(-100).filter(ball => filter === 'all' || ball.isWicket || (!ball.extraType && ball.runs >= 4));
   const visible = filtered.slice(-limit).reverse();
   return <section className="panel feed-panel" aria-label="Ball-by-ball commentary">
     <div className="panel-heading feed-heading">
@@ -24,7 +24,7 @@ export function BallFeed() {
     {visible.length === 0 ? <div className="empty-state"><Radio size={26} /><strong>{filter === 'all' ? 'Waiting for the next delivery' : 'No highlights in the current feed'}</strong><p>{connection === 'offline' ? 'New deliveries will appear when you reconnect.' : 'Check back as the match progresses.'}</p></div>
       : <div className="feed-list">{visible.map((ball, index) => <article key={ball.seq} className={`delivery-row ${index === 0 ? 'latest' : ''}`}>
         <div className="delivery-over"><strong>{ball.delivery}</strong><small>{match?.teams[ball.innings - 1]?.short ?? `INN ${ball.innings}`}</small></div>
-        <BallChip ball={ball} />
+        <BallChip ball={ball} impact={impact?.seq === ball.seq} />
         <div className="delivery-copy">
           <div className="delivery-title"><strong>{heading(ball)}</strong>{index === 0 && filter === 'all' && <span className="latest-label"><CircleDot size={11} /> Latest</span>}</div>
           <p>{ball.commentary}</p>

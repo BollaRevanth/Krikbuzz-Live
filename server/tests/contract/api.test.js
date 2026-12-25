@@ -4,6 +4,7 @@ import request from 'supertest';
 import { WebSocket } from 'ws';
 import { boot } from '../../src/index.js';
 import { readEnv } from '../../src/config/env.js';
+import { createScorecard, demoTeams } from '../../src/domain/cricketEngine.js';
 
 const database = process.env.TEST_DATABASE_URL;
 const password = 'a strong test password';
@@ -93,6 +94,17 @@ describe.skipIf(!database)('REST and WebSocket contracts on PostgreSQL', () => {
     await http.post('/api/auth/login').send({ email: fan.email, password: 'bad' }).expect(401);
     await http.post('/api/auth/login').send({ email: fan.email, password }).expect(200);
     await http.post('/api/matches/demo/simulate').set('Authorization', admin).send({}).expect(201);
+  });
+
+  it('shows seeded fan standings on a fresh match and can load just the current cycle deliveries', async () => {
+    await reset();
+    const { body } = await http.get('/api/matches/demo/leaderboard').expect(200);
+    expect(body.leaderboard).toHaveLength(2);
+    expect(body.leaderboard.every(row => row.name.endsWith('(Demo)') && row.points === 0)).toBe(true);
+    const { ball: latest } = await ball({ runs: 4 });
+    const { body: history } = await http.get(`/api/matches/demo/balls?cycleId=${body.cycleId}`).expect(200);
+    expect(history.balls.map(delivery => delivery.seq)).toEqual([latest.seq]);
+    await http.get('/api/matches/demo/balls?cycleId=0').expect(400);
   });
 
   it('rejects malformed identifiers, unsupported WS messages and cross-origin browser upgrades', async () => {
@@ -224,5 +236,50 @@ describe.skipIf(!database)('REST and WebSocket contracts on PostgreSQL', () => {
       subscriber.ws.terminate();
       fresh.ws.terminate();
     }
+  });
+
+  it('retains the 20 newest completed matches and preserves earned standings across pruning and rollover', async () => {
+    const fan = await signup();
+    const matchId = `archive-${randomUUID()}`;
+    const scorecard = { ...createScorecard(22, 5), status: 'complete' };
+    const { rows: [{ base }] } = await service.pool.query('SELECT GREATEST(now(), MAX(completed_at)) AS base FROM completed_matches');
+    await service.pool.query(`
+      INSERT INTO matches (id, current_cycle, teams, scorecard, total_overs, simulator_running)
+      VALUES ($1, 22, $2, $3, 5, false)`, [matchId, JSON.stringify(demoTeams), scorecard]);
+    await service.pool.query(`
+      INSERT INTO completed_matches (match_id, cycle_id, completed_at, scorecard)
+      SELECT $1, n, $3::timestamptz + n * interval '1 minute', jsonb_set($2::jsonb, '{cycleId}', to_jsonb(n))
+      FROM generate_series(1, 21) n`, [matchId, scorecard, base]);
+    await service.pool.query(`
+      INSERT INTO predictions (id, match_id, cycle_id, user_id, innings, over_number, bucket, points)
+      SELECT id, $1, ordinality, $2, 1, 1, '0-5', 10 FROM unnest($3::uuid[]) WITH ORDINALITY AS fixture(id, ordinality)`,
+    [matchId, fan.user.id, Array.from({ length: 22 }, () => randomUUID())]);
+    await service.pool.query(`
+      INSERT INTO predictions (id, match_id, cycle_id, user_id, innings, over_number, bucket, points)
+      SELECT $1, id, current_cycle, $2, 1, 1, '0-5', 3 FROM matches WHERE id = 'demo'`, [randomUUID(), fan.user.id]);
+    const { rows: fixtures } = await service.pool.query(`
+      INSERT INTO balls (match_id, cycle_id, innings, over_number, runs, extra_runs, legal, is_wicket, batter, bowler, commentary, scorecard, created_at)
+      SELECT $1, cycle, 1, 1, 0, 0, true, false, 'Batter', 'Bowler', 'Dot', $2, $3::timestamptz + cycle * interval '1 minute'
+      FROM unnest(ARRAY[1, 22]) cycle ORDER BY cycle RETURNING seq, cycle_id`, [matchId, scorecard, base]);
+    const { seq } = fixtures.find(row => row.cycle_id === 22);
+    await service.pool.query('UPDATE matches SET latest_ball_seq = $2 WHERE id = $1', [matchId, seq]);
+
+    const standing = async () => (await http.get('/api/leaderboard').expect(200)).body.leaderboard.find(row => row.userId === fan.user.id);
+    const before = await standing();
+    expect(before).toMatchObject({ points: 223, exactHits: 22, adjacentHits: 1, totalPredictions: 23 });
+    const roll = () => http.post(`/api/matches/${matchId}/simulate`).set('Authorization', admin).send({ action: 'reset' }).expect(200);
+    await roll();
+    await roll();
+
+    const { rows: archived } = await service.pool.query('SELECT cycle_id FROM completed_matches ORDER BY cycle_id');
+    expect(archived.map(row => row.cycle_id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 3));
+    const { rows: retainedBalls } = await service.pool.query('SELECT cycle_id FROM balls WHERE match_id = $1', [matchId]);
+    expect(retainedBalls).toEqual([{ cycle_id: 22 }]);
+    const { rows: totals } = await service.pool.query('SELECT points FROM all_time_prediction_totals WHERE user_id = $1', [fan.user.id]);
+    expect(totals).toEqual([{ points: '20' }]);
+    expect(await standing()).toEqual(before);
+    const { body: state } = await http.get(`/api/matches/${matchId}/state`).expect(200);
+    expect(state.latestSeq).toBe(Number(seq));
+    expect(state.leaderboard).toHaveLength(2);
   });
 });

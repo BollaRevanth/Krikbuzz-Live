@@ -19,8 +19,9 @@ export function matchRoutes(app, { pool, simulator, authenticate }) {
 
   app.get('/api/matches/:id/balls', async (req, res) => {
     const since = req.query.since === undefined ? 0 : validate(sequence, req.query.since);
+    const cycleId = req.query.cycleId === undefined ? null : validate(sequence.pipe(z.int().min(1).max(2147483647)), req.query.cycleId);
     await getMatch(pool, req.params.id);
-    res.json({ balls: await listBalls(pool, req.params.id, since) });
+    res.json({ balls: await listBalls(pool, req.params.id, since, cycleId) });
   });
 
   app.get('/api/matches/:id/state', async (req, res) => res.json(await readSnapshot(pool, req.params.id)));

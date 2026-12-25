@@ -3,6 +3,7 @@ import { Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useMatch } from '../context/MatchStreamContext.jsx';
 import { api } from '../services/api.js';
+import { SystemTelemetry } from './SystemTelemetry.jsx';
 
 export function AdminControls() {
   const { session, setAuthOpen } = useAuth();
@@ -32,5 +33,6 @@ export function AdminControls() {
       <button className="button outline" disabled={busy || connection !== 'live'} onClick={() => action('reset')}><RotateCcw size={14} /> Reset</button>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
+    <SystemTelemetry key={session.token} token={session.token} connection={connection} />
   </section>;
 }
