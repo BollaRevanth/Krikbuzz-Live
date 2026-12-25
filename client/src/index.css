@@ -197,6 +197,12 @@ th:first-child, td:first-child { padding-left: 16px; }
 .auth-dialog label { display: grid; gap: 4px; margin-bottom: 11px; font-size: 13px; font-weight: 750; }
 .auth-dialog input { width: 100%; border: 1px solid var(--border); border-radius: 7px; min-height: 38px; padding: 7px 9px; font-size: 14px; font-weight: 500; }
 .auth-dialog .text-button { margin-top: 12px; }
+.demo-access { margin-top: 16px; }
+.demo-divider { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--subtle); font-size: 12px; }
+.demo-divider::before, .demo-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.demo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.demo-actions .button { min-height: 44px; }
+.demo-access p.form-error { margin: 8px 0 0; }
 .text-button { font-size: 12px; font-weight: 750; color: #aa3a24; text-decoration: underline; text-underline-offset: 3px; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .admin-actions .button { font-size: 11px; padding: 5px 8px; min-height: 31px; }

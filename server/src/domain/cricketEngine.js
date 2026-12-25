@@ -98,6 +98,11 @@ export function applyDelivery(previous, teams, { runs = 0, extraType = null, isW
   return { scorecard, ball, overEnded: overCompleted || state.completed, inningsEnded: state.completed };
 }
 
+export function isHighImpactDelivery(ball) {
+  const batRuns = ball.runs - ball.extraRuns;
+  return ball.isWicket || batRuns === 4 || batRuns === 6 || (ball.legal && ball.delivery.endsWith('.6'));
+}
+
 export function describeBall(ball) {
   const matchup = `${ball.bowler} to ${ball.batter}.`;
   if (ball.isWicket) return `${matchup} Wicket! ${ball.dismissedBatter} is ${ball.wicketType}.`;
@@ -106,6 +111,9 @@ export function describeBall(ball) {
   if (ball.extraType) return `${matchup} ${ball.runs} ${ball.extraType === 'B' ? 'byes' : 'leg byes'}.`;
   if (ball.runs === 6) return `${matchup} SIX! Cleared the boundary on the full.`;
   if (ball.runs === 4) return `${matchup} FOUR! The ball races away to the boundary.`;
-  if (!ball.runs) return `${matchup} Dot ball. The bowler keeps the pressure on.`;
-  return `${matchup} ${ball.runs === 1 ? 'A single' : `${ball.runs} runs`} added to the score.`;
+  const state = ball.scorecard.innings[ball.innings - 1];
+  const score = `${state.runs}/${state.wickets} after ${state.overs} overs`;
+  if (!ball.runs) return `${matchup} Dot ball. The score stays at ${score}.`;
+  if (ball.runs === 1) return `${matchup} A single takes the score to ${score}.`;
+  return `${matchup} ${ball.runs} runs take the score to ${score}.`;
 }

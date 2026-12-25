@@ -1,6 +1,6 @@
 import { transaction } from '../config/db.js';
 import { release, renew } from '../config/redis.js';
-import { applyDelivery, createScorecard, describeBall, randomDelivery } from '../domain/cricketEngine.js';
+import { applyDelivery, createScorecard, describeBall, isHighImpactDelivery, randomDelivery } from '../domain/cricketEngine.js';
 import { getMatch, leaderboard, snapshot } from './matchService.js';
 import { scoreOver } from './predictionService.js';
 
@@ -85,7 +85,8 @@ export function createSimulator({ pool, redis, events, queue, instanceId, logger
         [matchId, scorecard, scorecard.status === 'complete' ? 9000 : deliveryIntervalMs],
       );
       outgoing.push({ type: 'ball', ...ball });
-      const jobs = [{ kind: 'ball', ball }];
+      const jobs = [];
+      if (isHighImpactDelivery(ball)) jobs.push({ kind: 'ball', ball });
       if (overEnded) {
         const over = await scoreOver(db, match, ball.innings, ball.over);
         outgoing.push({ type: 'leaderboard_update', matchId, cycleId: ball.cycleId, leaderboard: await leaderboard(db, match) });
@@ -153,11 +154,12 @@ export function createSimulator({ pool, redis, events, queue, instanceId, logger
 
 export function createJobProcessor(pool, events, ai) {
   return async (job, { active }) => {
+    const ball = job.ball;
+    if (job.kind === 'ball' && !isHighImpactDelivery(ball)) return;
     if (!active || !ai.enabled) {
       ai.metrics.llmFallbacks++;
       return;
     }
-    const ball = job.ball;
     const commentary = job.kind === 'ball' ? await ai.commentary(ball) : await ai.summary(job.facts);
     if (!commentary) return;
     const matchId = job.matchId ?? ball.matchId;

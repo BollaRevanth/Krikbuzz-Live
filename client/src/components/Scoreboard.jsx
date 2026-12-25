@@ -22,9 +22,10 @@ export function Scoreboard() {
     ? balls.filter(ball => ball.innings === latest.innings && ball.over === latest.over).slice(-9) : [];
   const winner = match?.teams.find(team => team.id === scorecard?.result?.winnerId);
   const battingTeam = match?.teams.find(team => team.id === state?.teamId);
+  const ballsLeft = state ? Math.max(0, scorecard.totalOvers * 6 - state.legalBalls) : 0;
   const message = scorecard?.result
     ? winner ? `${winner.name} won by ${scorecard.result.margin} ${scorecard.result.margin === 1 ? scorecard.result.unit.slice(0, -1) : scorecard.result.unit}` : 'Match tied'
-    : scorecard?.target != null ? `${battingTeam?.name ?? 'Chasing team'} need ${Math.max(0, scorecard.target - state.runs)} off ${scorecard.totalOvers * 6 - state.legalBalls} balls`
+    : scorecard?.target != null ? `${battingTeam?.name ?? 'Chasing team'} need ${Math.max(0, scorecard.target - state.runs)} off ${ballsLeft} ${ballsLeft === 1 ? 'ball' : 'balls'}`
     : battingTeam ? `${battingTeam.name} are batting` : 'Connecting to the match';
 
   return <section className="score-hero" aria-label="Live scoreboard">

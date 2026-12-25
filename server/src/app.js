@@ -50,7 +50,7 @@ export function createApp(dependencies) {
     next();
   });
   app.use('/api', limit('api', 300, 60000, req => req.ip), express.json({ limit: '16kb', strict: true }));
-  authRoutes(app, createAuthService(pool, config.JWT_SECRET), limit);
+  authRoutes(app, createAuthService(pool, config), limit, config);
   matchRoutes(app, context);
   predictionRoutes(app, context);
   chatRoutes(app, context);

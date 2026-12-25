@@ -54,6 +54,7 @@ describe.skipIf(!database)('REST and WebSocket contracts on PostgreSQL', () => {
       NODE_ENV: 'test', DATABASE_URL: database, PORT: '0', LOG_LEVEL: 'silent',
       JWT_SECRET: 'contract-tests-have-an-isolated-secret-only',
       ADMIN_EMAIL: email, ADMIN_PASSWORD: password, SIMULATOR_ENABLED: 'false',
+      DEMO_LOGIN_ENABLED: 'true',
       REDIS_URL: process.env.TEST_REDIS_URL,
     }));
     http = request(service.app);
@@ -63,6 +64,17 @@ describe.skipIf(!database)('REST and WebSocket contracts on PostgreSQL', () => {
   }, 15000);
 
   afterAll(async () => service?.close(), 15000);
+
+  it('signs in both seeded demo users and gives each the correct permissions', async () => {
+    const { body: fan } = await http.post('/api/auth/demo').send({ role: 'fan' }).expect(200);
+    const { body: demoAdmin } = await http.post('/api/auth/demo').send({ role: 'admin' }).expect(200);
+    expect(fan).toEqual({ token: expect.any(String), user: { id: expect.any(String), email: 'fan@krikbuzz.live', name: 'Demo Fan', role: 'fan' } });
+    const { body: login } = await http.post('/api/auth/login').send({ email: 'contract-admin@example.test', password }).expect(200);
+    expect(demoAdmin).toEqual({ token: expect.any(String), user: login.user });
+    const metrics = token => http.get('/api/metrics').set('Authorization', `Bearer ${token}`);
+    await metrics(fan.token).expect(403);
+    await metrics(demoAdmin.token).expect(200);
+  });
 
   it('serves exact health, public demo, validated replay and protected administration', async () => {
     await http.get('/api/health').expect(200, { status: 'ok' });
