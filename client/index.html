@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f7f2" />
+    <script id="theme-bootstrap">
+      (() => {
+        let choice;
+        try { choice = localStorage.getItem('krikbuzz-theme'); } catch {}
+        const dark = choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const root = document.documentElement;
+        const color = dark ? '#0b0e13' : '#f7f7f2';
+        root.classList.toggle('dark', dark);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        root.style.backgroundColor = color;
+        document.querySelector('meta[name="theme-color"]').content = color;
+      })();
+    </script>
     <meta name="description" content="Follow live T5 cricket scores and ball-by-ball commentary, predict the next over, and ask questions grounded in the scorecard." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Krikbuzz Live" />

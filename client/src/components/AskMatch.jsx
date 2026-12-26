@@ -68,7 +68,7 @@ export function AskMatch() {
       <div className="input-action ask-input">
         <input value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ask about this match…" aria-label="Question about the match" maxLength={300} />
         {canDictate() && <button type="button" className={`button ghost icon-button ${listening ? 'listening' : ''}`} aria-pressed={listening} aria-label={listening ? 'Stop dictation' : 'Dictate question'} disabled={!listening && connection !== 'live'} onClick={listen}><Mic size={15} /></button>}
-        <button className="button dark icon-button" aria-label="Ask question" disabled={busy || question.trim().length < 2 || connection !== 'live'}><ArrowUp size={17} /></button>
+        <button className="button ask-submit icon-button" aria-label="Ask question" disabled={busy || question.trim().length < 2 || connection !== 'live'}><ArrowUp size={17} /></button>
       </div>
     </form>
     {busy && <p className="muted ask-status" role="status">Checking the scorecard…</p>}

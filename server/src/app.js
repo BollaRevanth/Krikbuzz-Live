@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -23,6 +24,11 @@ const index = fileURLToPath(new URL('../../client/dist/index.html', import.meta.
 export function createApp(dependencies) {
   const { pool, config, logger, redis, queue } = dependencies;
   const app = express();
+  const shell = existsSync(index) ? readFileSync(index, 'utf8') : '';
+  const bootstrap = shell.match(/<script id="theme-bootstrap">([\s\S]*?)<\/script>/)?.[1];
+  // Authorize the bootstrap from the built shell while keeping the rest of the policy intact.
+  const scriptSrc = ["'self'"];
+  if (bootstrap) scriptSrc.push(`'sha256-${createHash('sha256').update(bootstrap.replace(/\r\n?/g, '\n')).digest('base64')}'`);
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.param('id', (_req, _res, next, value) => {
@@ -30,7 +36,7 @@ export function createApp(dependencies) {
     next();
   });
   app.use(helmet({
-    contentSecurityPolicy: { directives: { upgradeInsecureRequests: config.PUBLIC_ORIGIN?.startsWith('https:') ? [] : null } },
+    contentSecurityPolicy: { directives: { scriptSrc, upgradeInsecureRequests: config.PUBLIC_ORIGIN?.startsWith('https:') ? [] : null } },
     strictTransportSecurity: config.PUBLIC_ORIGIN?.startsWith('https:') ? undefined : false,
   }));
   if (config.PUBLIC_ORIGIN) app.use(cors({ origin: config.PUBLIC_ORIGIN }));

@@ -22,7 +22,7 @@ export function BallFeed() {
       <label className="filter-label"><Filter size={14} /><select aria-label="Filter deliveries" value={filter} onChange={event => { setFilter(event.target.value); setLimit(6); }}><option value="all">All balls</option><option value="highlights">Highlights</option></select></label>
     </div>
     {visible.length === 0 ? <div className="empty-state"><Radio size={26} /><strong>{filter === 'all' ? 'Waiting for the next delivery' : 'No highlights in the current feed'}</strong><p>{connection === 'offline' ? 'New deliveries will appear when you reconnect.' : 'Check back as the match progresses.'}</p></div>
-      : <div className="feed-list">{visible.map((ball, index) => <article key={ball.seq} className={`delivery-row ${index === 0 ? 'latest' : ''}`}>
+      : <div className="feed-list" role="region" aria-label="Deliveries" tabIndex={0}>{visible.map((ball, index) => <article key={ball.seq} className={`delivery-row ${index === 0 ? 'latest' : ''}`}>
         <div className="delivery-over"><strong>{ball.delivery}</strong><small>{match?.teams[ball.innings - 1]?.short ?? `INN ${ball.innings}`}</small></div>
         <BallChip ball={ball} impact={impact?.seq === ball.seq} />
         <div className="delivery-copy">

@@ -31,7 +31,7 @@ export function FanChat() {
 
   return <section className="panel" aria-label="Fan chat">
     <div className="panel-heading"><span className="section-icon orange"><MessageSquare size={19} /></span><div><h2>Fan chat</h2><p>Follow the match with other fans</p></div></div>
-    {chat.length ? <ol className="chat-list">{[...chat].reverse().map(message => <li key={message.id}>
+    {chat.length ? <ol className="chat-list" aria-label="Chat messages" tabIndex={0}>{[...chat].reverse().map(message => <li key={message.id}>
       <span className="avatar">{message.name.slice(0, 1).toUpperCase()}</span>
       <div><strong>{message.name}</strong><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time><p>{message.text}</p></div>
     </li>)}</ol> : <div className="empty-state"><MessageSquare size={26} /><strong>Start the conversation</strong><p>Share what you think of the match so far.</p></div>}

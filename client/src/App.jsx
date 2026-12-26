@@ -14,6 +14,7 @@ import { PredictionsPanel } from './components/PredictionsPanel.jsx';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
 import { SignOutDialog } from './components/SignOutDialog.jsx';
+import { ThemeToggle } from './components/ThemeToggle.jsx';
 
 const views = [
   { id: 'commentary', text: 'Commentary', icon: Activity, component: BallFeed },
@@ -133,6 +134,7 @@ export function App() {
           <button onClick={() => navigate('commentary')}><Radio size={16} /> Match centre</button>
         </nav>
         <div className="site-actions">
+          <ThemeToggle />
           <WicketAlerts alerts={alerts} changeAlerts={changeAlerts} />
           {session ? <button ref={accountButton} className="button outline sign-in" onClick={() => signOutDialog.current.showModal()} aria-label="Sign out" aria-haspopup="dialog" title="Sign out"><LogOut size={16} /> <span>{session.user.name.split(' ')[0]}</span></button>
             : <button ref={accountButton} className="button primary sign-in" onClick={() => setAuthOpen(true)}><UserRound size={15} /> <span>Sign in</span></button>}
