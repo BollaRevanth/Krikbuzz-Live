@@ -77,6 +77,15 @@ describe.skipIf(!database)('REST and WebSocket contracts on PostgreSQL', () => {
     await metrics(demoAdmin.token).expect(200);
   });
 
+  it('registers through the new route with the same fan session contract as signup', async () => {
+    const email = `register-${randomUUID()}@example.test`;
+    const { body: registered } = await http.post('/api/auth/register').send({ email, name: 'New Fan', password, role: 'admin' }).expect(201);
+    expect(registered).toEqual({ token: expect.any(String), user: { id: expect.any(String), email, name: 'New Fan', role: 'fan' } });
+    await http.post('/api/auth/signup').send({ email, name: 'New Fan', password }).expect(409);
+    const { body: login } = await http.post('/api/auth/login').send({ email, password }).expect(200);
+    expect(login.user).toEqual(registered.user);
+  });
+
   it('serves exact health, public demo, validated replay and protected administration', async () => {
     await http.get('/api/health').expect(200, { status: 'ok' });
     const { body } = await http.get('/api/matches').expect(200);

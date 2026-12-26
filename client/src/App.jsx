@@ -6,12 +6,14 @@ import { canNotify } from './services/notifications.js';
 import { AdminControls } from './components/AdminControls.jsx';
 import { AskMatch } from './components/AskMatch.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
+import { AuthToasts } from './components/AuthToasts.jsx';
 import { BallFeed } from './components/BallFeed.jsx';
 import { FanChat } from './components/FanChat.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { PredictionsPanel } from './components/PredictionsPanel.jsx';
 import { Scoreboard } from './components/Scoreboard.jsx';
 import { Scorecard } from './components/Scorecard.jsx';
+import { SignOutDialog } from './components/SignOutDialog.jsx';
 
 const views = [
   { id: 'commentary', text: 'Commentary', icon: Activity, component: BallFeed },
@@ -71,6 +73,8 @@ export function App() {
   const [installer, setInstaller] = useState(null);
   const tabs = useRef(null);
   const ask = useRef(null);
+  const accountButton = useRef(null);
+  const signOutDialog = useRef(null);
   const CurrentView = views.find(entry => entry.id === view).component;
 
   useEffect(() => {
@@ -130,8 +134,8 @@ export function App() {
         </nav>
         <div className="site-actions">
           <WicketAlerts alerts={alerts} changeAlerts={changeAlerts} />
-          {session ? <button className="button outline sign-in" onClick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={16} /> <span>{session.user.name.split(' ')[0]}</span></button>
-            : <button className="button primary sign-in" onClick={() => setAuthOpen(true)}><UserRound size={15} /> <span>Sign in</span></button>}
+          {session ? <button ref={accountButton} className="button outline sign-in" onClick={() => signOutDialog.current.showModal()} aria-label="Sign out" aria-haspopup="dialog" title="Sign out"><LogOut size={16} /> <span>{session.user.name.split(' ')[0]}</span></button>
+            : <button ref={accountButton} className="button primary sign-in" onClick={() => setAuthOpen(true)}><UserRound size={15} /> <span>Sign in</span></button>}
         </div>
       </div>
     </header>
@@ -167,5 +171,7 @@ export function App() {
       <footer className="site-footer"><Brand /><span>Simulated cricket · T5 format</span><button className="text-button" onClick={focusAsk}><CircleHelp size={15} /> Ask the match</button></footer>
     </main>
     <AuthModal />
+    <SignOutDialog dialogRef={signOutDialog} onConfirm={signOut} onClose={() => accountButton.current?.focus({ preventScroll: true })} />
+    <AuthToasts />
   </>;
 }

@@ -11,7 +11,7 @@ export function authRoutes(app, auth, limit, config) {
   app.get('/api/auth/config', (_req, res) => {
     res.json({ demoLoginEnabled: Boolean(config.DEMO_LOGIN_ENABLED) });
   });
-  app.post('/api/auth/signup', throttle, async (req, res) => {
+  app.post(['/api/auth/signup', '/api/auth/register'], throttle, async (req, res) => {
     res.status(201).json(await auth.signup(validate(registration, req.body)));
   });
   app.post('/api/auth/login', throttle, async (req, res) => {

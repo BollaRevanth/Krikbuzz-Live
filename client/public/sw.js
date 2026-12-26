@@ -1,5 +1,5 @@
 const shell = 'krikbuzz-shell-__BUILD_VERSION__';
-const assets = ['/', '/manifest.webmanifest', '/stadium.jpg', '/icons/icon-192.png', '/icons/icon-512.png'];
+const assets = ['/', '/manifest.webmanifest', '/stadium.jpg', '/icons/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

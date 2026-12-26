@@ -50,19 +50,19 @@ export function AuthModal() {
     void signIn(mode, Object.fromEntries(new FormData(form)), form);
   }
 
-  return <dialog ref={box} className="auth-dialog" aria-labelledby="auth-title" onClose={() => { setAuthOpen(false); setDemoLoginEnabled(false); setError(null); }} onClick={event => { if (event.target === box.current) box.current.close(); }}>
+  return <dialog ref={box} className="auth-dialog" aria-labelledby="auth-title" onClose={() => { setAuthOpen(false); setDemoLoginEnabled(false); setMode('login'); setError(null); }} onClick={event => { if (event.target === box.current) box.current.close(); }}>
     <section>
       <button type="button" className="button ghost icon-button dialog-close" aria-label="Close sign-in" onClick={() => box.current.close()}><X size={20} /></button>
       <h2 id="auth-title">{mode === 'login' ? 'Sign in' : 'Create your account'}</h2>
       <p>Join the conversation and make your over predictions.</p>
       <form key={mode} onSubmit={submit}>
-        {mode === 'signup' && <label>Name<input name="name" required maxLength={80} autoComplete="nickname" /></label>}
+        {mode === 'register' && <label>Name<input name="name" required maxLength={80} autoComplete="nickname" /></label>}
         <label>Email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
-        <label>Password<input name="password" type="password" minLength={mode === 'signup' ? 6 : undefined} maxLength={72} required autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
+        <label>Password<input name="password" type="password" minLength={mode === 'register' ? 6 : undefined} maxLength={72} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} /></label>
         {error && !error.demo && <p className="form-error" role="alert">{error.message}</p>}
         <button className="button primary full" disabled={Boolean(busy)}>{busy === mode ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Sign up'} <ArrowRight size={16} /></button>
       </form>
-      <button className="text-button" type="button" disabled={Boolean(busy)} onClick={() => { setError(null); setMode(mode === 'login' ? 'signup' : 'login'); }}>{mode === 'login' ? 'Create an account' : 'Already have an account? Sign in'}</button>
+      <button className="text-button" type="button" disabled={Boolean(busy)} onClick={() => { setError(null); setMode(mode === 'login' ? 'register' : 'login'); }}>{mode === 'login' ? 'Create an account' : 'Already have an account? Sign in'}</button>
       {mode === 'login' && demoLoginEnabled && <div className="demo-access" role="group" aria-labelledby="demo-access-label">
         <div className="demo-divider" id="demo-access-label">Quick demo access</div>
         <div className="demo-actions">

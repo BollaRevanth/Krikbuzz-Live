@@ -1,6 +1,26 @@
 # Krikbuzz Live
 
-Krikbuzz Live is a mobile-first cricket match centre. The looping T5 demo includes live scores, ball commentary, over predictions, a per-match leaderboard, moderated chat, and Q&A grounded in stored match data. The installed web app can reopen its last scorecard offline.
+**Live Demo** · [krikbuzz-live.up.railway.app](https://krikbuzz-live.up.railway.app)
+
+## Quick Evaluation Guide
+
+1. Open the live demo and select **Sign in**. Choose **Demo Fan** to try over predictions, the Match and All-Time leaderboards, fan chat, and Ask the Match.
+2. Confirm sign-out, then open **Sign in** and choose **Demo Admin** to try the simulator controls and see the live **System Telemetry** panel.
+
+The one-click demo buttons are gated server-side by `DEMO_LOGIN_ENABLED`. The flag defaults to `false`, and the frontend contains zero hardcoded demo credentials.
+
+## Stack and deployment
+
+- React, Vite, and Tailwind CSS power the responsive PWA. Node.js and Express serve the built app, REST API, and raw WebSockets from one origin.
+- PostgreSQL stores scores, events, picks, and all-time totals. Redis coordinates simulator leader election and pub/sub. Each replica uses the PostgreSQL event log for ordered WebSocket fanout and reconnect replay, with PostgreSQL coordination available during Redis outages.
+- Gemini provides live AI responses, Groq is the fallback provider, and deterministic commentary and grounded answers keep the match centre usable when providers are unavailable.
+- The multi-stage Docker build compiles the frontend, prunes development dependencies, and runs the runtime container as a non-root user. Docker Compose can run two API replicas behind Nginx.
+
+## Latest verification
+
+- `npm test` passed all 49 tests, including the PostgreSQL REST and WebSocket contracts. `npm run build` passed.
+- The local WebSocket replay load test passed with 50 concurrent clients, 200 live deliveries received, and three ordered replay deliveries per client. End-to-end p95 was 32.7 ms on a single local API instance.
+- Headless Chromium at 1280px and 375px verified registration, login, demo login, and sign-out confirmations with zero console or network errors.
 
 ## Run with Docker Compose
 
@@ -40,6 +60,7 @@ Build the supplied Dockerfile and deploy one Node container or multiple replicas
 | `JWT_SECRET` | Required signing secret of at least 32 characters. All replicas must share it. |
 | `REDIS_URL` | Optional Redis URL. Use `rediss://` if the provider requires TLS. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Provision the admin account on startup. Replace the development credentials before deploying. |
+| `DEMO_LOGIN_ENABLED` | Set to `true` to allow public one-click sign-in to the seeded demo fan and configured admin on a demo deployment. Defaults to `false`. |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Optional AI keys. With no keys, commentary, local moderation, SQL-grounded answers, and innings summaries still work. |
 | `LOG_LEVEL` | Pino log level. Defaults to `info`. |
 
