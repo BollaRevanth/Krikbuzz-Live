@@ -5,7 +5,7 @@ A real-time cricket match centre and progressive web app (PWA) for live ball-by-
 **Live Demo:** [krikbuzz-live.up.railway.app](https://krikbuzz-live.up.railway.app)  
 **Docs:** [Architecture & Failure Handling](ARCHITECTURE.md) · [API & WebSocket Spec](SPEC.md)
 
-> **Quick Evaluation:** Open the live app and click **Sign in** to use the one-click **Demo Fan** (predictions, leaderboards, fan chat, Ask the Match) or **Demo Admin** (match simulator controls + live System Telemetry) buttons—no account setup required. Demo access is gated server-side by `DEMO_LOGIN_ENABLED` (default `false`), with zero hardcoded credentials in the frontend bundle.
+> **Test Logins & Demo Access:** Open the live app and click **Sign in** to use the one-click **Demo Fan** (predictions, leaderboards, fan chat, Ask the Match) or **Demo Admin** (match simulator controls + live System Telemetry) buttons—no account setup required. Demo access is gated server-side by `DEMO_LOGIN_ENABLED` (default `false`), with zero hardcoded credentials in the frontend bundle.
 
 ---
 
@@ -77,6 +77,30 @@ flowchart LR
 3. **Budgeted AI with resilient fallback:** High-impact deliveries (boundaries, wickets, over endings), innings summaries, Ask the Match, and moderation use Gemini first, fail over to Groq on rate limits or timeouts, and fall back to deterministic templates and SQL-grounded answers so the match centre never degrades.
 
 ---
+
+## Feature Status
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Live T5 Match Simulator & WebSocket Fanout | Complete | Single-leader Redis lease with PostgreSQL fallback; ordered reconnect replay. |
+| Broadcast Match Centre (Dark/Light + Mobile PWA) | Complete | Hero scoreboard, At the Crease stats, over strips, scorecard, smooth theme toggle. |
+| Over Predictions & Leaderboards | Complete | Pre-over locking (`Exact +10`, `Adjacent +3`) with Match and All-Time standings. |
+| Moderated Fan Chat | Complete | Live room chat with rule-based leetspeak/punctuation checks + AI moderation fallback. |
+| Ask the Match (Grounded Q&A) | Complete | Answers from live scorecard/SQL state; refuses out-of-scope queries. |
+| Budgeted AI Commentary & Summaries | Complete | Gemini primary, Groq failover, deterministic template fallback when quotas cap. |
+| Auth, Demo Access & Admin Telemetry | Complete | JWT auth, confirm logout, welcome toasts, server-gated demo logins, `/api/metrics` UI. |
+
+---
+
+## AI Usage Log
+
+- **Tools Used:** OpenAI Codex CLI (code generation, refactoring, automated Playwright/Chromium verification) and Gemini (architecture review, deployment troubleshooting, documentation editing).
+- **How AI Was Used:**
+  - Assisted with scaffolding Express 5 routes, React/Tailwind UI components, dark-mode CSS token transitions, and expanding the unit/contract test suite to 49 tests.
+  - Ran adversarial QA passes against production hardening (graceful `SIGTERM` shutdown, WebSocket `PUBLIC_ORIGIN` checks, Redis failover rate-limiting, and mobile `375px` layout verification).
+- **What I Owned & Verified:**
+  - Architectural decisions (single multi-stage Docker container serving SPA + API + WS, PostgreSQL event log + Redis leader lease, budgeted Gemini→Groq failover, server-gated `DEMO_LOGIN_ENABLED` auth).
+  - Manual verification of Supabase Session Pooler and Redis Cloud connectivity, Railway deployment/networking configuration, live Incognito end-to-end testing, and reviewing all committed code and tests.
 
 ## Tech Stack
 
